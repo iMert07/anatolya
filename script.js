@@ -41,21 +41,90 @@ function toggleSidebar() {
 toggleBtn?.addEventListener('click', toggleSidebar);
 overlay?.addEventListener('click', toggleSidebar);
 
-// Arama İşlevi (Sayfa içi bölümleri bulma)
+// İçindekiler linkine tıklanınca hedef bölümü aç
+document.querySelectorAll('aside nav a[href^="#"]').forEach(link => {
+    link.addEventListener('click', () => {
+        const targetId = link.getAttribute('href')?.slice(1);
+        const details = document.getElementById(targetId || '')?.querySelector('details.wiki-details');
+        if (details) details.open = true;
+    });
+});
+
+// Arama İşlevi (Sayfa içi bölümleri bulma ve eşleşeni açma)
 const searchInput = document.getElementById('wiki-search');
 searchInput?.addEventListener('input', (e) => {
     const term = e.target.value.toLowerCase().trim();
     const sections = document.querySelectorAll('main section');
     sections.forEach(sec => {
-        if(term === '') {
+        const details = sec.querySelector('details.wiki-details');
+        if (term === '') {
             sec.style.opacity = '1';
             return;
         }
         const text = sec.innerText.toLowerCase();
-        if(text.includes(term)) {
-            sec.style.opacity = '1';
-        } else {
-            sec.style.opacity = '0.3';
-        }
+        const matched = text.includes(term);
+        sec.style.opacity = matched ? '1' : '0.3';
+        if (matched && details) details.open = true;
     });
 });
+
+// Değerli Yurttaşlarımız (Alfabetik sıra)
+const WIKI_CITIZENS = [
+    'Ahmet Kaya',
+    'Ali Nesin',
+    'Besim Tibuk',
+    'Enver Paşa',
+    'Fevzi Çakmak',
+    'Hasan Mezarcı',
+    'Hüseyin Nihal Atsız',
+    'İsmet Özel',
+    'Kazım Karabekir',
+    'Mehmet Akif Ersoy',
+    'Ömer Seyfettin',
+    'Rıza Nur',
+    'Sabahattin Ali',
+    'Sevan Nişanyan'
+];
+
+async function renderWikiCitizens() {
+    const container = document.getElementById('wiki-citizens-grid');
+    if (!container) return;
+
+    const sorted = [...WIKI_CITIZENS].sort((a, b) => a.localeCompare(b, 'tr'));
+
+    for (const title of sorted) {
+        const card = document.createElement('article');
+        card.className = 'bg-subtle-light dark:bg-subtle-dark border border-border-light/40 dark:border-border-dark/40 rounded-lg p-4 flex gap-4 items-start';
+        card.innerHTML = `<div class="text-xs text-muted-light dark:text-muted-dark">${title} yükleniyor...</div>`;
+        container.appendChild(card);
+
+        try {
+            const url = `https://tr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`;
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('Wiki fetch failed');
+            const data = await res.json();
+
+            const imgSrc = data.thumbnail?.source || 'https://placehold.co/96x120/1a2332/eaecf0?text=Wiki';
+            const wikiUrl = data.content_urls?.desktop?.page || `https://tr.wikipedia.org/wiki/${encodeURIComponent(title)}`;
+            const extract = data.extract || 'Özet bulunamadı.';
+
+            card.innerHTML = `
+                <img src="${imgSrc}" alt="${data.title}" class="w-20 h-24 rounded object-cover shrink-0 border border-border-light/30 dark:border-border-dark/30" onerror="this.src='https://placehold.co/96x120/1a2332/eaecf0?text=Wiki'">
+                <div class="min-w-0 flex-1">
+                    <h3 class="font-bold text-sm truncate">${data.title}</h3>
+                    <p class="text-xs text-muted-light dark:text-muted-dark mt-1.5 line-clamp-4 leading-relaxed">${extract}</p>
+                    <a href="${wikiUrl}" target="_blank" rel="noopener noreferrer" class="wiki-link inline-block text-xs font-semibold mt-2">Vikipedi'de aç →</a>
+                </div>
+            `;
+        } catch {
+            card.innerHTML = `
+                <div class="text-xs text-muted-light dark:text-muted-dark">
+                    <b>${title}</b> verisi alınamadı.
+                    <a href="https://tr.wikipedia.org/wiki/${encodeURIComponent(title)}" target="_blank" rel="noopener noreferrer" class="wiki-link ml-1">Vikipedi →</a>
+                </div>
+            `;
+        }
+    }
+}
+
+renderWikiCitizens();
